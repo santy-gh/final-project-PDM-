@@ -1,0 +1,48 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /games/{gameId} {
+      allow read: if request.auth != null;
+
+      allow create: if request.auth != null
+        && request.resource.data.playerXId == request.auth.uid
+        && request.resource.data.playerOId == null
+        && request.resource.data.status == 'waiting'
+        && request.resource.data.currentTurn == 'X'
+        && request.resource.data.board is list
+        && request.resource.data.board.size() == 9
+        && request.resource.data.roomCode is string
+        && request.resource.data.roomCode.matches('^[A-Z0-9]{6}$');
+
+      allow update: if request.auth != null
+        && request.resource.data.playerXId == resource.data.playerXId
+        && request.resource.data.roomCode == resource.data.roomCode
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.board is list
+        && request.resource.data.board.size() == 9
+        && (
+          request.resource.data.status != 'playing'
+          || (
+            request.resource.data.playerXId != null
+            && request.resource.data.playerOId != null
+          )
+        )
+        && (
+          (
+            resource.data.status == 'waiting'
+            && resource.data.playerOId == null
+            && request.resource.data.playerOId == request.auth.uid
+          )
+          || request.auth.uid == resource.data.playerXId
+          || request.auth.uid == resource.data.playerOId
+        );
+
+      allow delete: if request.auth != null
+        && (
+          request.auth.uid == resource.data.playerXId
+          || request.auth.uid == resource.data.playerOId
+        );
+    }
+  }
+}
